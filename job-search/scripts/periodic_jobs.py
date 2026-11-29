@@ -59,6 +59,10 @@ def ar_date(s):
 
 ORGP = r'((?:الشركة|شركة|مجموعة|مؤسسة|مستشفى|مستشفيات|مجمع|مصنع|مدارس|هيئة|الهيئة|جمعية|مركز|معهد|صيدليات|أسواق|فندق|مطاعم|جامعة|أمانة|وزارة|بنك|مصرف)\s[^\n،,\(\)▪️🔗📍|:]{2,50})'
 def org_from(*texts):
+    for t in texts[::-1]:
+        m = re.search(r'(?:تعلن|يعلن|أعلنت)\s+(?:إدارة\s+)?(.{3,60}?)\s+عن\s+(?:توفر|توفير|حاجتها|فتح)', t or '')
+        if m:
+            return m.group(1).strip()
     for t in texts:
         m = re.search(r'(?:في|لدى|بـ|عنها|إدارة|بإعلان)\s*' + ORGP, t or '') or re.search(ORGP, t or '')
         if m:
@@ -74,7 +78,11 @@ def add(src, date, org, title, url, body, scope):
     it = bool(IT_RX.search(title))
     if not doms and not it:
         return
-    JOBS.append(dict(src=src, date=date, org=org or 'غير مذكور', title=title[:220], url=url, doms=doms, it=it, scope=scope))
+    req = ''
+    m = re.search(r'الشروط الوظيفية:?(.{0,320})', body or '')
+    if m:
+        req = re.split(r'المهام الوظيفية', m.group(1))[0].strip(' –-')
+    JOBS.append(dict(src=src, date=date, org=org or 'غير مذكور', title=title[:220], url=url, doms=doms, it=it, scope=scope, req=req))
 
 MULTI = re.compile(r'عدة مدن|جميع مناطق|كافة مناطق|مختلف مناطق|كل المدن|جميع المدن|مدن المملكة|عن بعد|عن بُعد')
 TAIF_BODY = re.compile(r'مدينة الطائف|في الطائف|بالطائف|محافظة الطائف|الطائف')
@@ -296,12 +304,12 @@ def sheet(ws, headers, widths, rows, links=(), centers=(), tname=None, status_co
         ws.add_data_validation(dv); dv.add(f"{L}2:{L}1000")
     ws.freeze_panes = "C2"
 
-hdr = ["م", "تاريخ الإعلان", "الجهة", "المسمى / عنوان الإعلان", "مجالات البيانات", "نطاق المكان", "المصدر", "رابط الإعلان", "جديد؟"] + SHORT + ["حالة التقديم", "ملاحظاتي"]
-wid = [5, 13, 32, 60, 30, 16, 24, 44, 12] + [11] * 6 + [14, 24]
-rows = [[i, j['date'], j['org'], j['title'], '، '.join(j['doms']), j['scope'], j['src'], j['url'], j['new']] + ['✓' if n in j['doms'] else '' for n in DN] + ['لم أقدّم', '']
+hdr = ["م", "تاريخ الإعلان", "الجهة", "المسمى / عنوان الإعلان", "مجالات البيانات", "أبرز الشروط", "نطاق المكان", "المصدر", "رابط الإعلان", "جديد؟"] + SHORT + ["حالة التقديم", "ملاحظاتي"]
+wid = [5, 13, 32, 55, 30, 60, 16, 24, 44, 12] + [11] * 6 + [14, 24]
+rows = [[i, j['date'], j['org'], j['title'], '، '.join(j['doms']), j.get('req', ''), j['scope'], j['src'], j['url'], j['new']] + ['✓' if n in j['doms'] else '' for n in DN] + ['لم أقدّم', '']
         for i, j in enumerate(data, 1)]
 ws = wb.active; ws.title = "وظائف البيانات"
-sheet(ws, hdr, wid, rows, links={8}, centers={1, 2, 6, 9, 10, 11, 12, 13, 14, 15, 16}, tname="DataJobs", status_col=16)
+sheet(ws, hdr, wid, rows, links={9}, centers={1, 2, 7, 10, 11, 12, 13, 14, 15, 16, 17}, tname="DataJobs", status_col=17)
 ws2 = wb.create_sheet("تقنية قريبة من البيانات")
 rows2 = [[i, j['date'], j['org'], j['title'], j['scope'], j['src'], j['url'], j['new']] for i, j in enumerate(itj, 1)]
 sheet(ws2, ["م", "تاريخ الإعلان", "الجهة", "المسمى / عنوان الإعلان", "نطاق المكان", "المصدر", "رابط الإعلان", "جديد؟"], [5, 13, 32, 60, 16, 24, 44, 12], rows2, links={7}, centers={1, 2, 5, 8}, tname="ITJobs")
