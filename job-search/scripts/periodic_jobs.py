@@ -163,6 +163,10 @@ def sabbar():
 def tanqeeb():
     U = "https://saudi.tanqeeb.com/ar/s/%D9%88%D8%B8%D8%A7%D8%A6%D9%81/%D9%88%D8%B8%D8%A7%D8%A6%D9%81-%D9%81%D9%8A-%D8%A7%D9%84%D8%B7%D8%A7%D8%A6%D9%81"
     seen, n = set(), 0
+    probe = subprocess.run(['curl', '-sS', '-m', '30', '-A', 'Mozilla/5.0', '-o', '/dev/null', '-w', '%{http_code}', U], capture_output=True).stdout.decode()
+    if probe != '200':
+        log('Tanqeeb: محجوب (حماية ضد السحب الآلي، رمز ' + probe + ') — لم يُفحص')
+        return
     for p in range(1, 40):
         h = get(U + f'?page_no={p}')
         arts = re.findall(r'<article id="JOB-[^"]*"(.*?)>', h, re.S)
